@@ -179,7 +179,7 @@ class Reader:
         self.playbtn=ttk.Button(controls,text='Play',command=self.toggle)
         self.playbtn.pack(side='left',padx=6)
         ttk.Label(controls,text='Seconds per page').pack(side='left')
-        ttk.Combobox(controls,textvariable=self.delay,values=(0.1,0.5,1,2,3,5,8,10,15,20,30,60),state='readonly',width=4).pack(side='left',padx=4)
+        ttk.Combobox(controls,textvariable=self.delay,values=(0.1,0.2,0.5,1,2,3,5,8,10,15,20,30,60),state='readonly',width=4).pack(side='left',padx=4)
         ttk.Button(controls,text='Restart',command=self.restart).pack(side='left')
         ttk.Label(controls,textvariable=self.status,anchor='e',padding=(6,0)).pack(side='left',fill='x',expand=True)
         self.body.bind('<space>',self.toggle)
