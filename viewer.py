@@ -93,9 +93,38 @@ def next_break(paths, sizes, start):
     return -negative_end,size
 
 
+def apply_contrast(win):
+    from tkinter import font as tkfont
+    installed = {name.casefold(): name for name in tkfont.families(win)}
+    choices = ('Atkinson Hyperlegible Mono', 'JetBrains Mono NL', 'JetBrains Mono',
+               'Cascadia Mono', 'Consolas', 'Menlo', 'DejaVu Sans Mono', 'Liberation Mono')
+    fallback = tkfont.nametofont('TkFixedFont', root=win).actual('family')
+    family = next((installed[name.casefold()] for name in choices
+                   if name.casefold() in installed), fallback)
+    ui = (family, 13, 'bold')
+    win.configure(background='black')
+    style = ttk.Style(win)
+    style.theme_use('clam')
+    style.configure('.', background='black', foreground='white', font=ui,
+                    fieldbackground='black', bordercolor='#888888',
+                    lightcolor='black', darkcolor='black', arrowcolor='white')
+    for widget in ('TButton', 'TCombobox', 'TEntry'):
+        style.configure(widget, background='black', foreground='white', fieldbackground='black',
+                        insertcolor='white', padding=3, font=ui)
+        style.map(widget, background=[('pressed', '#383838'), ('active', '#222222'), ('!disabled', 'black')],
+                  fieldbackground=[('!disabled', 'black')], foreground=[('!disabled', 'white')],
+                  arrowcolor=[('!disabled', 'white')])
+    for key, value in [('background', 'black'), ('foreground', 'white'), ('font', ui),
+                       ('selectBackground', 'white'), ('selectForeground', 'black')]:
+        win.option_add('*TCombobox*Listbox.' + key, value)
+    return family
+
+
 class Reader:
     def __init__(self, win, folder, paths, skipped, sizes, manifest):
         self.win, self.folder = win,folder
+        self.family = family = win.reader_family
+        ui = (family, 13, 'bold')
         win.title('Directory Viewer — '+str(folder))
         win.geometry('1100x720')
         win.minsize(640,400)
@@ -135,14 +164,14 @@ class Reader:
         self.total=None
         bar=ttk.Frame(win,padding=7)
         bar.pack(fill='x')
-        ttk.Label(bar,textvariable=self.counter,font=('TkDefaultFont',13,'bold'),padding=(3,0,12,0)).pack(side='left')
+        ttk.Label(bar,textvariable=self.counter,font=(family,15,'bold'),padding=(3,0,12,0)).pack(side='left')
         ttk.Button(bar,text='Full screen  F11',command=self.fullscreen).pack(side='right')
         ttk.Button(bar,text='Find next',command=self.find).pack(side='right',padx=5)
-        self.search=ttk.Entry(bar,textvariable=self.term,width=20)
+        self.search=ttk.Entry(bar,textvariable=self.term,font=ui,width=16)
         self.search.pack(side='right')
         self.search.bind('<Return>',self.find)
         ttk.Label(bar,textvariable=self.heading,anchor='w').pack(fill='x',expand=True)
-        split=tk.PanedWindow(win,orient='horizontal',sashwidth=5)
+        split=tk.PanedWindow(win,background='black',borderwidth=0,orient='horizontal',sashwidth=5)
         split.pack(fill='both',expand=True)
         left=ttk.Frame(split)
         right=ttk.Frame(split)
@@ -151,19 +180,19 @@ class Reader:
         split.add(right,minsize=200)
         self.count=ttk.Label(left,padding=5)
         self.count.pack(fill='x')
-        self.filter=ttk.Entry(left,textvariable=self.query)
+        self.filter=ttk.Entry(left,font=ui,textvariable=self.query)
         self.filter.pack(fill='x',padx=4,pady=4)
         self.filter.bind('<Return>',lambda e:self.open_index(0))
         self.items=tk.Listbox(left,exportselection=False,activestyle='none',borderwidth=0,
-                             background='#eaf0f5',foreground='#20344a',selectbackground='#176b74',selectforeground='white')
+                             font=ui,background='black',foreground='white',selectbackground='#333333',selectforeground='white')
         for axis,side,fill in [('x','bottom','x'),('y','right','y')]:
             scroll=ttk.Scrollbar(left,orient='horizontal' if axis=='x' else 'vertical',command=getattr(self.items,axis+'view'))
             scroll.pack(side=side,fill=fill)
             self.items.configure(**{axis+'scrollcommand':scroll.set})
         self.items.pack(fill='both',expand=True)
         self.items.bind('<<ListboxSelect>>',self.choose)
-        self.body=tk.Text(right,wrap='char',font=('Consolas' if sys.platform=='win32' else 'Courier',12),
-                          padx=10,pady=4,highlightthickness=0,background='#102033',foreground='#ebf2f7',
+        self.body=tk.Text(right,wrap='char',font=(family,14,'bold'),
+                          padx=10,pady=4,highlightthickness=0,background='black',foreground='white',
                           selectbackground='#306887',borderwidth=0,state='disabled')
         self.content=''
         self.offsets=[0]
@@ -171,7 +200,7 @@ class Reader:
         self.resize_job=None
         self.body.bind('<Configure>',self.on_resize)
         self.body.pack(fill='both',expand=True)
-        self.body.tag_configure('hit',background='#ffd28c',foreground='#142238')
+        self.body.tag_configure('hit',background='white',foreground='black')
         self.delay=tk.StringVar(value='1')
         self.delay.trace_add('write',self.speed_changed)
         controls=ttk.Frame(win)
@@ -179,7 +208,7 @@ class Reader:
         self.playbtn=ttk.Button(controls,text='Play',command=self.toggle)
         self.playbtn.pack(side='left',padx=6)
         ttk.Label(controls,text='Seconds per page').pack(side='left')
-        ttk.Combobox(controls,textvariable=self.delay,values=(0.1,0.2,0.5,1,2,3,5,8,10,15,20,30,60),state='readonly',width=4).pack(side='left',padx=4)
+        ttk.Combobox(controls,font=ui,textvariable=self.delay,values=(0.1,0.2,0.5,1,2,3,5,8,10,15,20,30,60),state='readonly',width=4).pack(side='left',padx=4)
         ttk.Button(controls,text='Restart',command=self.restart).pack(side='left')
         ttk.Label(controls,textvariable=self.status,anchor='e',padding=(6,0)).pack(side='left',fill='x',expand=True)
         self.body.bind('<space>',self.toggle)
@@ -449,17 +478,17 @@ class Reader:
         return bottom+12<=self.body.winfo_height()
 
     def fit_font(self):
-        family='Consolas' if sys.platform=='win32' else 'Courier'
+        family=self.family
         # Measure real wrapped rows, leaving at least 12 pixels below the text.
         limit = min(self.body.winfo_height()-12, int(self.body.winfo_height()*.98))
         def measure(size, gap):
-            self.body.configure(font=(family,size),spacing3=gap)
+            self.body.configure(font=(family,size,'bold'),spacing3=gap)
             if not self.fits(self.content):
                 return False
             info=self.body.dlineinfo('end-1c')
             return info is not None and info[1]+info[3]<=limit
 
-        low,high,best=9,24,None
+        low,high,best=11,26,None
         while low<=high:
             size=(low+high)//2
             if measure(size,0):
@@ -469,9 +498,9 @@ class Reader:
                 high=size-1
         if best is None:
             # Preserve a single screen if only the preferred margin was too large.
-            self.body.configure(font=(family,9),spacing3=0)
+            self.body.configure(font=(family,11,'bold'),spacing3=0)
             if not self.fits(self.content):
-                self.body.configure(font=(family,12),spacing3=0)
+                self.body.configure(font=(family,14,'bold'),spacing3=0)
             return
         # Use small gaps when the next font size would cause extra wrapping.
         gap=0
@@ -479,7 +508,7 @@ class Reader:
             if not measure(best,candidate):
                 break
             gap=candidate
-        self.body.configure(font=(family,best),spacing3=gap)
+        self.body.configure(font=(family,best,'bold'),spacing3=gap)
 
     def fit_screen(self,anchor=None):
         self.end_offset=0
@@ -579,6 +608,7 @@ class Reader:
 if __name__=='__main__':
     window=tk.Tk()
     window.withdraw()
+    window.reader_family = apply_contrast(window)
     target=sys.argv[1] if len(sys.argv)>1 else filedialog.askdirectory(title='Choose a directory to read',mustexist=True)
     if target:
         window.deiconify()
