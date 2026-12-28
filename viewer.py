@@ -98,6 +98,8 @@ def apply_contrast(win):
     installed = {name.casefold(): name for name in tkfont.families(win)}
     choices = ('Atkinson Hyperlegible Mono', 'JetBrains Mono NL', 'JetBrains Mono',
                'Cascadia Mono', 'Consolas', 'Menlo', 'DejaVu Sans Mono', 'Liberation Mono')
+    if sys.platform == 'win32':
+        choices = ('Consolas', 'Cascadia Mono', 'Lucida Console', 'Courier New')
     fallback = tkfont.nametofont('TkFixedFont', root=win).actual('family')
     family = next((installed[name.casefold()] for name in choices
                    if name.casefold() in installed), fallback)
